@@ -1,8 +1,10 @@
-import html
+﻿import html
 import logging
 import os
+import re
 from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import streamlit as st
 from src.verifier import verify_news
@@ -16,6 +18,7 @@ logger = logging.getLogger("newsify")
 BASE_DIR = Path(__file__).resolve().parent
 CSS_PATH = BASE_DIR / "assets" / "styles.css"
 MODEL_PATH = BASE_DIR / "models" / "newsify_model.joblib"
+IST = ZoneInfo("Asia/Kolkata")
 
 st.set_page_config(
     page_title="Newsify",
@@ -47,6 +50,22 @@ def safe(value: object) -> str:
     return html.escape("" if value is None else str(value))
 
 
+def now_ist() -> str:
+    return datetime.now(IST).strftime("%d %b %Y, %I:%M %p IST")
+
+
+def validate_claim(text: str) -> str:
+    cleaned = text.strip()
+    if not cleaned:
+        raise ValueError("Enter a headline or article before running analysis.")
+    words = re.findall(r"[A-Za-z]{2,}", cleaned)
+    if len(cleaned) < 20 or len(words) < 4:
+        raise ValueError(
+            "Please enter a complete headline or claim (at least 20 characters and 4 words)."
+        )
+    return cleaned
+
+
 def has_secret(keys: tuple[str, ...]) -> bool:
     for key in keys:
         if os.getenv(key):
@@ -59,11 +78,19 @@ def has_secret(keys: tuple[str, ...]) -> bool:
     return False
 
 
-def get_system_health() -> dict[str, bool]:
+def get_system_health() -> dict[str, tuple[bool, str]]:
     return {
-        "ML Model": MODEL_PATH.exists(),
-        "News API": has_secret(("GNEWS_API_KEY", "NEWS_API_KEY")),
-        "Fact Check API": has_secret(("GOOGLE_FACT_CHECK_API", "GOOGLE_FACT_CHECK_API_KEY", "FACT_CHECK_API_KEY")),
+        "ML Model": (MODEL_PATH.exists(), "Loaded" if MODEL_PATH.exists() else "Missing"),
+        "GNews API": (
+            has_secret(("GNEWS_API_KEY", "NEWS_API_KEY")),
+            "Configured" if has_secret(("GNEWS_API_KEY", "NEWS_API_KEY")) else "Missing",
+        ),
+        "Fact Check API": (
+            has_secret(("GOOGLE_FACT_CHECK_API", "GOOGLE_FACT_CHECK_API_KEY", "FACT_CHECK_API_KEY")),
+            "Configured"
+            if has_secret(("GOOGLE_FACT_CHECK_API", "GOOGLE_FACT_CHECK_API_KEY", "FACT_CHECK_API_KEY"))
+            else "Missing",
+        ),
     }
 
 
@@ -71,6 +98,13 @@ def extract_probabilities(ml: dict) -> tuple[float, float]:
     confidence = float(ml.get("confidence", 0.0))
     real_prob = confidence if ml.get("prediction") == 1 else 1.0 - confidence
     return real_prob, 1.0 - real_prob
+
+
+def short_status(status: str) -> str:
+    mapping = {
+        "Insufficient evidence": "Low evidence",
+    }
+    return mapping.get(status, status)
 
 
 @st.cache_data(ttl=1800, show_spinner=False)
@@ -190,21 +224,20 @@ def render_sidebar() -> str:
         )
 
         st.markdown('<div class="nav-label">Runtime Status</div>', unsafe_allow_html=True)
-        for service, ok in get_system_health().items():
+        for service, (ok, label) in get_system_health().items():
             status_class = "dot-ok" if ok else "dot-err"
-            status_text = "Ready" if ok else "Missing"
             st.markdown(
                 f"""
                 <div class="status-row">
                     <span>{safe(service)}</span>
-                    <span class="{status_class}">{status_text}</span>
+                    <span class="{status_class}">{safe(label)}</span>
                 </div>
                 """,
                 unsafe_allow_html=True,
             )
 
         st.divider()
-        st.caption("Newsify v1.0")
+        st.caption("Newsify v1.1")
     return page
 
 
@@ -286,35 +319,41 @@ def render_verify() -> None:
         news_text = st.text_area(
             "Claim or article text",
             height=190,
-            placeholder="Paste a headline or news excerpt...",
+            placeholder="Paste a headline or news excerpt (at least 4 words)...",
         )
-        submitted = st.form_submit_button("Run Analysis", use_container_width=True)
+        submitted = st.form_submit_button("Run Analysis", type="primary", use_container_width=True)
 
     if submitted:
         st.session_state.last_result = None
-        if not news_text or not news_text.strip():
-            st.warning("Enter a headline or article before running analysis.")
-        else:
-            try:
-                with st.spinner("Running classifier and querying external sources..."):
-                    result = run_verification(news_text)
+        try:
+            cleaned = validate_claim(news_text)
+            with st.spinner("Running classifier and querying external sources..."):
+                result = run_verification(cleaned)
 
-                st.session_state.last_result = result
-                st.session_state.history.append(
-                    {
-                        "claim": news_text.strip(),
-                        "prediction": result["ml_prediction"]["label"],
-                        "status": result["evidence_status"],
-                        "time": datetime.now().strftime("%d %b %Y, %I:%M %p"),
-                    }
-                )
-            except ValueError as err:
-                st.warning(str(err))
-            except Exception:
-                logger.exception("Verification pipeline failed.")
-                st.error(
-                    "Verification failed. Check API keys in .streamlit/secrets.toml and terminal logs."
-                )
+            ml = result["ml_prediction"]
+            real_prob, fake_prob = extract_probabilities(ml)
+            st.session_state.last_result = result
+            st.session_state.history.append(
+                {
+                    "claim": cleaned,
+                    "prediction": ml["label"],
+                    "confidence": float(ml.get("confidence", 0.0)),
+                    "real_prob": real_prob,
+                    "fake_prob": fake_prob,
+                    "status": result["evidence_status"],
+                    "fact_count": len(result["fact_checks"]),
+                    "news_count": len(result["news_articles"]),
+                    "time": now_ist(),
+                }
+            )
+        except ValueError as err:
+            st.warning(str(err))
+        except Exception:
+            logger.exception("Verification pipeline failed.")
+            st.error(
+                "Verification failed due to a server or API configuration error. "
+                "Please check your Streamlit Secrets and server logs."
+            )
 
     result = st.session_state.last_result
     if result is None:
@@ -324,7 +363,7 @@ def render_verify() -> None:
     prediction = ml["label"]
     confidence = float(ml["confidence"])
     real_prob, fake_prob = extract_probabilities(ml)
-    status = result["evidence_status"]
+    status = short_status(result["evidence_status"])
 
     st.divider()
     col1, col2, col3, col4 = st.columns(4)
@@ -353,7 +392,8 @@ def render_verify() -> None:
             unsafe_allow_html=True,
         )
         st.caption(
-            "Model probabilities reflect text patterns from training data, not verified factual truth."
+            "Model probabilities reflect text patterns from training data, not verified factual truth. "
+            "Short headlines often yield overconfident scores."
         )
 
     tab_facts, tab_news = st.tabs(
@@ -377,9 +417,15 @@ def render_history() -> None:
 
     for idx, item in enumerate(reversed(st.session_state.history), 1):
         with st.expander(f"{idx}. {item['claim'][:95]}"):
-            st.write(f"**Prediction:** {item['prediction']}")
-            st.write(f"**Evidence:** {item['status']}")
-            st.caption(item["time"])
+            c1, c2, c3 = st.columns(3)
+            c1.metric("Prediction", item["prediction"])
+            c2.metric("Confidence", f"{item.get('confidence', 0.0):.1%}")
+            c3.metric("Evidence", short_status(item["status"]))
+            st.caption(
+                f"Real: {item.get('real_prob', 0.0):.1%} · Fake: {item.get('fake_prob', 0.0):.1%} · "
+                f"Fact-checks: {item.get('fact_count', 0)} · News: {item.get('news_count', 0)} · "
+                f"{item['time']}"
+            )
 
     if st.button("Clear Session History"):
         st.session_state.history = []
