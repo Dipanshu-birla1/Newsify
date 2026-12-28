@@ -1,810 +1,421 @@
+import html
+import logging
+import os
+from datetime import datetime
+from pathlib import Path
 
 import streamlit as st
-import html
-from datetime import datetime
 from src.verifier import verify_news
 
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+)
+logger = logging.getLogger("newsify")
+
+BASE_DIR = Path(__file__).resolve().parent
+CSS_PATH = BASE_DIR / "assets" / "styles.css"
+MODEL_PATH = BASE_DIR / "models" / "newsify_model.joblib"
 
 st.set_page_config(
-    page_title="Newsify | News Intelligence",
-    page_icon="📰",
+    page_title="Newsify",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="expanded",
 )
 
-if "history" not in st.session_state:
-    st.session_state.history = []
 
-if "last_result" not in st.session_state:
-    st.session_state.last_result = None
-
-if "page_navigation" not in st.session_state:
-    st.session_state.page_navigation = "Dashboard"
-
-
-st.markdown("""
-<style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-
-html, body, [class*="css"] {
-    font-family: 'Inter', sans-serif;
-}
-
-/* Force readable text throughout the application */
-.stApp,
-[data-testid="stAppViewContainer"],
-[data-testid="stMain"],
-[data-testid="stMarkdownContainer"],
-[data-testid="stWidgetLabel"],
-[data-testid="stWidgetLabel"] p,
-label,
-h1, h2, h3, h4,
-p, span, li {
-    color: #172033 !important;
-}
-
-/* Input fields */
-.stTextArea textarea,
-.stTextInput input {
-    background-color: #FFFFFF !important;
-    color: #172033 !important;
-    border: 1px solid #DCE3ED !important;
-    caret-color: #172033 !important;
-}
-
-.stTextArea textarea::placeholder,
-.stTextInput input::placeholder {
-    color: #8993A5 !important;
-    opacity: 1 !important;
-}
-
-/* Input labels */
-[data-testid="stWidgetLabel"] p {
-    color: #172033 !important;
-    font-weight: 600 !important;
-}
-
-/* Primary buttons */
-.stButton > button,
-.stFormSubmitButton > button,
-button[kind="primary"] {
-    background: #2563EB !important;
-    color: #FFFFFF !important;
-    border: none !important;
-    border-radius: 10px !important;
-    font-weight: 600 !important;
-}
-
-.stButton > button:hover,
-.stFormSubmitButton > button:hover {
-    background: #174FC0 !important;
-    color: #FFFFFF !important;
-}
-
-/* Sidebar */
-[data-testid="stSidebar"] {
-    background: #FFFFFF !important;
-}
-
-[data-testid="stSidebar"] * {
-    color: #172033 !important;
-}
-
-/* Secondary text */
-.muted,
-.metric-label,
-.metric-note,
-.panel-subtitle,
-.result-description {
-    color: #778195 !important;
-}
-
-.stApp {
-    background: #F4F6FA;
-    color: #172033;
-}
-
-header[data-testid="stHeader"] {
-    background: transparent;
-}
-
-.block-container {
-    padding: 2rem 2.5rem 3rem 2.5rem;
-    max-width: 1600px;
-}
-
-[data-testid="stSidebar"] {
-    background: #FFFFFF;
-    border-right: 1px solid #E9EDF3;
-}
-
-[data-testid="stSidebar"] .block-container {
-    padding: 2rem 1rem;
-}
-
-.brand {
-    font-size: 25px;
-    font-weight: 800;
-    color: #172033;
-    letter-spacing: -1px;
-    margin-bottom: 5px;
-}
-
-.brand span {
-    color: #2563EB;
-}
-
-.muted {
-    color: #8993A5;
-    font-size: 12px;
-}
-
-.section-label {
-    font-size: 11px;
-    font-weight: 700;
-    color: #9AA3B2;
-    letter-spacing: 1.2px;
-    margin: 20px 0 10px 0;
-}
-
-.page-title {
-    font-size: 29px;
-    font-weight: 800;
-    color: #172033;
-    letter-spacing: -1px;
-    margin-bottom: 4px;
-}
-
-.page-subtitle {
-    color: #8993A5;
-    font-size: 13px;
-    margin-bottom: 24px;
-}
-
-.metric-card {
-    background: #FFFFFF;
-    border: 1px solid #E9EDF3;
-    border-radius: 15px;
-    padding: 19px;
-    min-height: 120px;
-    box-shadow: 0 3px 12px rgba(20, 35, 70, 0.025);
-}
-
-.metric-label {
-    color: #8993A5;
-    font-size: 12px;
-    font-weight: 500;
-}
-
-.metric-value {
-    color: #172033;
-    font-size: 27px;
-    font-weight: 800;
-    margin-top: 9px;
-}
-
-.metric-note {
-    color: #8993A5;
-    font-size: 11px;
-    margin-top: 5px;
-}
-
-.panel {
-    background: #FFFFFF;
-    border: 1px solid #E9EDF3;
-    border-radius: 15px;
-    padding: 21px;
-    margin-bottom: 18px;
-    box-shadow: 0 3px 12px rgba(20, 35, 70, 0.025);
-}
-
-.panel-title {
-    font-size: 15px;
-    font-weight: 700;
-    color: #172033;
-    margin-bottom: 5px;
-}
-
-.panel-subtitle {
-    font-size: 11px;
-    color: #8993A5;
-    margin-bottom: 17px;
-}
-
-.result-card {
-    background: #FFFFFF;
-    border: 1px solid #E9EDF3;
-    border-radius: 15px;
-    padding: 22px;
-    margin: 12px 0;
-}
-
-.result-title {
-    font-size: 14px;
-    font-weight: 700;
-    color: #172033;
-    margin-bottom: 7px;
-}
-
-.result-description {
-    font-size: 12px;
-    line-height: 1.7;
-    color: #778195;
-}
-
-.source-tag {
-    display: inline-block;
-    background: #EEF4FF;
-    color: #2563EB;
-    padding: 5px 9px;
-    border-radius: 6px;
-    font-size: 10px;
-    font-weight: 700;
-    margin: 5px 0;
-}
-
-.status {
-    display: inline-block;
-    padding: 7px 12px;
-    border-radius: 20px;
-    font-size: 11px;
-    font-weight: 700;
-}
-
-.status-green {
-    background: #E8F8EF;
-    color: #16834A;
-}
-
-.status-yellow {
-    background: #FFF5DF;
-    color: #A66B00;
-}
-
-.status-red {
-    background: #FDECEC;
-    color: #C33A3A;
-}
-
-.status-blue {
-    background: #EAF1FF;
-    color: #2563EB;
-}
-
-.probability-track {
-    height: 11px;
-    width: 100%;
-    display: flex;
-    overflow: hidden;
-    border-radius: 20px;
-    background: #EDF0F5;
-    margin: 12px 0;
-}
-
-.real-bar {
-    height: 100%;
-    background: #2878E8;
-}
-
-.fake-bar {
-    height: 100%;
-    background: #F1A44B;
-}
-
-.probability-label {
-    display: flex;
-    justify-content: space-between;
-    font-size: 12px;
-    color: #697589;
-    margin-top: 12px;
-}
-
-.article-link {
-    color: #2563EB;
-    font-size: 12px;
-    font-weight: 600;
-    text-decoration: none;
-}
-
-.empty-state {
-    text-align: center;
-    padding: 35px 15px;
-    color: #8993A5;
-    font-size: 12px;
-}
-
-div.stButton > button {
-    background: #2563EB;
-    color: white;
-    border: none;
-    border-radius: 9px;
-    padding: 10px 20px;
-    font-weight: 600;
-    transition: 0.2s;
-}
-
-div.stButton > button:hover {
-    background: #174FC0;
-    color: white;
-    border: none;
-}
-
-div[data-testid="stTextArea"] textarea {
-    background: #FFFFFF !important;
-    color: #172033 !important;
-    border: 1px solid #E2E7EF !important;
-    border-radius: 10px;
-    font-size: 13px;
-}
-
-div[data-testid="stTextArea"] textarea::placeholder {
-    color: #8993A5 !important;
-    opacity: 1 !important;
-}
-
-hr {
-    border-color: #E9EDF3;
-}
-
-footer {
-    visibility: hidden;
-}
-
-.stFormSubmitButton > button p,
-.stButton > button p {
-    color: #FFFFFF !important;
-    font-weight: 600 !important;
-}
-</style>
-""", unsafe_allow_html=True)
+def load_css() -> None:
+    if CSS_PATH.exists():
+        st.markdown(
+            f"<style>{CSS_PATH.read_text(encoding='utf-8')}</style>",
+            unsafe_allow_html=True,
+        )
 
 
-def safe(value):
+def init_state() -> None:
+    defaults = {
+        "history": [],
+        "last_result": None,
+        "page_navigation": "Overview",
+    }
+    for key, value in defaults.items():
+        if key not in st.session_state:
+            st.session_state[key] = value
+
+
+def safe(value: object) -> str:
     return html.escape(str(value or ""))
 
 
-def metric_card(label, value, note):
-    st.markdown(f"""
-    <div class="metric-card">
-        <div class="metric-label">{safe(label)}</div>
-        <div class="metric-value">{safe(value)}</div>
-        <div class="metric-note">{safe(note)}</div>
-    </div>
-    """, unsafe_allow_html=True)
+def has_secret(keys: tuple[str, ...]) -> bool:
+    for key in keys:
+        if os.getenv(key):
+            return True
+        try:
+            if key in st.secrets and st.secrets[key]:
+                return True
+        except Exception:
+            pass
+    return False
 
 
-def show_page_header(title, subtitle):
-    st.markdown(f"""
-    <div class="page-title">{safe(title)}</div>
-    <div class="page-subtitle">{safe(subtitle)}</div>
-    """, unsafe_allow_html=True)
+def get_system_health() -> dict[str, bool]:
+    return {
+        "ML Model": MODEL_PATH.exists(),
+        "News API": has_secret(("GNEWS_API_KEY", "NEWS_API_KEY")),
+        "Fact Check API": has_secret(("GOOGLE_FACT_CHECK_API_KEY", "FACT_CHECK_API_KEY")),
+    }
 
 
-def show_fact_checks(facts):
-    st.markdown("### Existing fact-checks")
+def extract_probabilities(ml: dict) -> tuple[float, float]:
+    confidence = float(ml.get("confidence", 0.0))
+    real_prob = confidence if ml.get("prediction") == 1 else 1.0 - confidence
+    return real_prob, 1.0 - real_prob
 
+
+@st.cache_data(ttl=1800, show_spinner=False)
+def run_verification(text: str) -> dict:
+    return verify_news(text.strip())
+
+
+def render_header(title: str, subtitle: str) -> None:
+    st.markdown(
+        f"""
+        <div class="page-heading">{safe(title)}</div>
+        <div class="page-lead">{safe(subtitle)}</div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def render_stat_card(label: str, value: object, note: str) -> None:
+    st.markdown(
+        f"""
+        <div class="card">
+            <div class="card-label">{safe(label)}</div>
+            <div class="card-value">{safe(value)}</div>
+            <div class="card-note">{safe(note)}</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def render_fact_checks(facts: list[dict]) -> None:
+    st.subheader("Fact-Check Records")
     if not facts:
-        st.info("No matching existing fact-checks were found.")
+        st.caption("No matching fact-check records were returned for this claim.")
         return
 
     for fact in facts:
-        publisher = safe(fact.get("publisher"))
+        publisher = safe(fact.get("publisher") or "Unknown publisher")
         claim = safe(fact.get("claim"))
-        rating = safe(fact.get("rating"))
-        title = safe(fact.get("title"))
-        url = html.escape(
-            str(fact.get("url") or ""),
-            quote=True
+        rating = safe(fact.get("rating") or "Unrated")
+        title = safe(fact.get("title") or fact.get("claim"))
+        review_date = safe(fact.get("review_date") or "Date unavailable")
+        url = html.escape(str(fact.get("url") or ""), quote=True)
+        link_html = (
+            f'<a class="ext-link" href="{url}" target="_blank" rel="noopener noreferrer">Source</a>'
+            if url
+            else ""
         )
-        review_date = safe(fact.get("review_date"))
 
-        st.markdown(f"""
-        <div class="result-card">
-            <div class="result-title">{title or claim}</div>
-            <div class="result-description">{claim}</div>
-            <span class="source-tag">{publisher}</span>
-            <p><b>Publisher rating:</b> {rating or "Not specified"}</p>
-            <div class="result-description">Review date: {review_date or "Not available"}</div>
-            <a class="article-link" href="{url}" target="_blank">
-                Read original fact-check ↗
-            </a>
-        </div>
-        """, unsafe_allow_html=True)
+        st.markdown(
+            f"""
+            <div class="evidence-card">
+                <div class="evidence-title">{title}</div>
+                <div class="evidence-body">{claim}</div>
+                <div class="evidence-meta">
+                    <span class="tag">{publisher}</span>
+                    <span class="tag tag-warn">Rating: {rating}</span>
+                    <span>{review_date}</span>
+                    {link_html}
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
 
-def show_news_articles(articles):
-    st.markdown("### Related news coverage")
-
+def render_news_articles(articles: list[dict]) -> None:
+    st.subheader("Related Coverage")
     if not articles:
-        st.info("No related news articles were found.")
+        st.caption("No related news articles were found.")
         return
 
     for article in articles:
         title = safe(article.get("title"))
         description = safe(article.get("description"))
-        source = safe(article.get("source"))
-        published = safe(article.get("published_at"))
-        url = html.escape(
-            str(article.get("url") or ""),
-            quote=True
+        source = safe(article.get("source") or "Unknown source")
+        published = safe(article.get("published_at") or "")
+        url = html.escape(str(article.get("url") or ""), quote=True)
+        link_html = (
+            f'<a class="ext-link" href="{url}" target="_blank" rel="noopener noreferrer">Read article</a>'
+            if url
+            else ""
         )
 
-        st.markdown(f"""
-        <div class="result-card">
-            <div class="result-title">{title}</div>
-            <div class="result-description">{description}</div>
-            <span class="source-tag">{source}</span>
-            <div class="result-description">{published}</div>
-            <a class="article-link" href="{url}" target="_blank">
-                Read full article ↗
-            </a>
-        </div>
-        """, unsafe_allow_html=True)
+        st.markdown(
+            f"""
+            <div class="evidence-card">
+                <div class="evidence-title">{title}</div>
+                <div class="evidence-body">{description}</div>
+                <div class="evidence-meta">
+                    <span class="tag">{source}</span>
+                    <span>{published}</span>
+                    {link_html}
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
 
-with st.sidebar:
-    st.markdown("""
-    <div class="brand">News<span>ify.</span></div>
-    <div class="muted">AI-powered news intelligence</div>
-    """, unsafe_allow_html=True)
+def render_sidebar() -> str:
+    with st.sidebar:
+        st.markdown(
+            """
+            <div class="brand-mark">Newsify</div>
+            <div class="brand-sub">Claim verification desk</div>
+            <div class="nav-label">Workspace</div>
+            """,
+            unsafe_allow_html=True,
+        )
 
-    st.markdown('<div class="section-label">WORKSPACE</div>',
-                unsafe_allow_html=True)
+        page = st.radio(
+            "Navigation",
+            ["Overview", "Verify Claim", "History", "System"],
+            key="page_navigation",
+            label_visibility="collapsed",
+        )
 
-    page = st.radio(
-        "Navigation",
-        [
-            "Dashboard",
-            "Verify News",
-            "Verification History",
-            "About Newsify"
-        ],
-        key="page_navigation",
-        label_visibility="collapsed"
+        st.markdown('<div class="nav-label">Runtime Status</div>', unsafe_allow_html=True)
+        for service, ok in get_system_health().items():
+            status_class = "dot-ok" if ok else "dot-err"
+            status_text = "Ready" if ok else "Missing"
+            st.markdown(
+                f"""
+                <div class="status-row">
+                    <span>{safe(service)}</span>
+                    <span class="{status_class}">{status_text}</span>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+        st.divider()
+        st.caption("Newsify v1.0")
+    return page
+
+
+def render_overview() -> None:
+    render_header(
+        "Overview",
+        "Session metrics and recent claim evaluations.",
     )
 
-    st.markdown("---")
-
-    st.markdown('<div class="section-label">SYSTEM</div>',
-                unsafe_allow_html=True)
-
-    st.markdown("""
-    <div class="muted">
-        <span style="color:#16A34A;">●</span>
-        ML Model: Loaded<br><br>
-        <span style="color:#16A34A;">●</span>
-        News Search: Connected<br><br>
-        <span style="color:#16A34A;">●</span>
-        Fact Check: Connected
-    </div>
-    """, unsafe_allow_html=True)
-
-    st.markdown("---")
-    st.caption("Newsify · Development Version")
-
-
-if page == "Dashboard":
-
-    show_page_header(
-        "Dashboard",
-        "Welcome to Newsify. Monitor news verification and evidence."
-    )
-
-    total = len(st.session_state.history)
-    fake_count = sum(
-        1 for item in st.session_state.history
-        if item["prediction"] == "Fake News"
-    )
-    real_count = sum(
-        1 for item in st.session_state.history
-        if item["prediction"] == "Real News"
-    )
-
-    inconclusive_count = sum(
-        1 for item in st.session_state.history
-        if item["status"] == "Insufficient evidence"
-    )
+    history = st.session_state.history
+    total = len(history)
+    real_count = sum(1 for item in history if item["prediction"] == "Real News")
+    fake_count = sum(1 for item in history if item["prediction"] == "Fake News")
+    inconclusive = sum(1 for item in history if item["status"] == "Insufficient evidence")
 
     c1, c2, c3, c4 = st.columns(4)
-
     with c1:
-        metric_card("Total Analyses", total, "Analyses in this session")
-
+        render_stat_card("Total Checked", total, "Current session")
     with c2:
-        metric_card("Real News Predictions", real_count, "ML model predictions")
-
+        render_stat_card("Real Predictions", real_count, "Classifier output")
     with c3:
-        metric_card("Fake News Predictions", fake_count, "ML model predictions")
-
+        render_stat_card("Fake Predictions", fake_count, "Classifier output")
     with c4:
-        metric_card("Inconclusive", inconclusive_count, "Insufficient evidence")
+        render_stat_card("Inconclusive", inconclusive, "Low external evidence")
 
-    st.write("")
-
-    left, right = st.columns([1.5, 1])
+    left, right = st.columns([1.4, 1], gap="large")
 
     with left:
-        st.markdown("""
-        <div class="panel">
-            <div class="panel-title">Start a verification</div>
-            <div class="panel-subtitle">
-                Analyze a headline, claim or news article using AI and external evidence.
-            </div>
-        </div>
-        """, unsafe_allow_html=True)
+        with st.container(border=True):
+            st.markdown("#### Run a new verification")
+            st.caption(
+                "Evaluate a headline or article against the trained TF-IDF classifier, "
+                "live news coverage, and published fact-checks."
+            )
+            if st.button("Open Verification Desk", use_container_width=True):
+                st.session_state.page_navigation = "Verify Claim"
+                st.rerun()
 
-        if st.button("Start News Verification", use_container_width=True):
-            st.session_state.page_navigation = "Verify News"
-            st.rerun()
-
-        st.markdown("""
-        <div class="panel">
-            <div class="panel-title">How Newsify works</div>
-            <div class="panel-subtitle">Three independent analysis components</div>
-            <p><b>01 · Machine Learning</b><br>
-            <span class="muted">Classifies text using the trained ML model.</span></p>
-            <p><b>02 · News Search</b><br>
-            <span class="muted">Finds related news coverage using GNews.</span></p>
-            <p><b>03 · Fact Checking</b><br>
-            <span class="muted">Searches previously reviewed claims using Google's Fact Check API.</span></p>
-        </div>
-        """, unsafe_allow_html=True)
+        with st.container(border=True):
+            st.markdown("#### Pipeline")
+            st.markdown(
+                "1. **Text Classification** — Scores linguistic patterns using TF-IDF and Logistic Regression.\n"
+                "2. **News Retrieval** — Queries GNews for corroborating coverage.\n"
+                "3. **Fact-Check Lookup** — Checks Google Fact Check Tools for prior reviews."
+            )
 
     with right:
-        st.markdown("""
-        <div class="panel">
-            <div class="panel-title">Recent activity</div>
-            <div class="panel-subtitle">Your latest verification requests</div>
-        </div>
-        """, unsafe_allow_html=True)
-
-        if not st.session_state.history:
-            st.markdown("""
-            <div class="empty-state">
-                No activity yet.<br>
-                Your verification history will appear here.
-            </div>
-            """, unsafe_allow_html=True)
-        else:
-            for item in reversed(st.session_state.history[-5:]):
-                st.markdown(f"""
-                <div class="result-card">
-                    <div class="result-title">{safe(item["claim"][:90])}</div>
-                    <div class="result-description">
-                        {safe(item["prediction"])} · {safe(item["time"])}
-                    </div>
-                </div>
-                """, unsafe_allow_html=True)
+        with st.container(border=True):
+            st.markdown("#### Recent Activity")
+            if not history:
+                st.caption("No claims checked in this session yet.")
+            else:
+                for item in reversed(history[-5:]):
+                    tag_class = "tag-real" if item["prediction"] == "Real News" else "tag-fake"
+                    st.markdown(
+                        f"""
+                        <div class="evidence-card">
+                            <div class="evidence-title">{safe(item["claim"][:85])}</div>
+                            <div class="evidence-meta">
+                                <span class="tag {tag_class}">{safe(item["prediction"])}</span>
+                                <span>{safe(item["time"])}</span>
+                            </div>
+                        </div>
+                        """,
+                        unsafe_allow_html=True,
+                    )
 
 
-elif page == "Verify News":
-
-    show_page_header(
-        "News Verification",
-        "Submit a news claim or article to analyze its credibility."
+def render_verify() -> None:
+    render_header(
+        "Verify Claim",
+        "Paste a headline, claim, or full article to inspect classifier scores and external sources.",
     )
 
-    st.markdown("""
-    <div class="panel">
-        <div class="panel-title">Analyze your news</div>
-        <div class="panel-subtitle">
-            Enter a headline, statement or complete article.
-        </div>
-    </div>
-    """, unsafe_allow_html=True)
-
-    with st.form("news_form"):
+    with st.form("verify_form", clear_on_submit=False):
         news_text = st.text_area(
-            "News content",
-            height=220,
-            placeholder="Example: India won the 2024 T20 Cricket World Cup..."
+            "Claim or article text",
+            height=190,
+            placeholder="Paste a headline or news excerpt...",
         )
-
-        submitted = st.form_submit_button(
-            "Analyze News",
-            use_container_width=True
-        )
+        submitted = st.form_submit_button("Run Analysis", use_container_width=True)
 
     if submitted:
-        # Clear the previous report so an empty/failed submission cannot show stale results.
         st.session_state.last_result = None
-
         if not news_text or not news_text.strip():
-            st.warning("Please enter a news claim or article.")
-
+            st.warning("Enter a headline or article before running analysis.")
         else:
             try:
-                with st.spinner("Analyzing news and collecting evidence..."):
-                    result = verify_news(news_text)
+                with st.spinner("Running classifier and querying external sources..."):
+                    result = run_verification(news_text)
 
                 st.session_state.last_result = result
-
-                ml = result["ml_prediction"]
-                confidence = ml["confidence"]
-                prediction = ml["label"]
-
-                real_probability = (
-                    confidence if ml["prediction"] == 1
-                    else 1 - confidence
+                st.session_state.history.append(
+                    {
+                        "claim": news_text.strip(),
+                        "prediction": result["ml_prediction"]["label"],
+                        "status": result["evidence_status"],
+                        "time": datetime.now().strftime("%d %b %Y, %I:%M %p"),
+                    }
                 )
-                fake_probability = 1 - real_probability
-
-                status = result["evidence_status"]
-
-                st.session_state.history.append({
-                    "claim": news_text,
-                    "prediction": prediction,
-                    "status": status,
-                    "time": datetime.now().strftime("%d %b %Y, %I:%M %p")
-                })
-
-            except ValueError as error:
-                st.warning(str(error))
-                result = None
-
+            except ValueError as err:
+                st.warning(str(err))
             except Exception:
-                # Keep API keys and request URLs out of user-facing error messages.
-                st.error("Analysis failed. Check your API configuration and terminal logs for details.")
-                result = None
+                logger.exception("Verification pipeline failed.")
+                st.error(
+                    "Verification failed. Check API keys in .streamlit/secrets.toml and terminal logs."
+                )
 
     result = st.session_state.last_result
+    if result is None:
+        return
 
-    if result is not None:
+    ml = result["ml_prediction"]
+    prediction = ml["label"]
+    confidence = float(ml["confidence"])
+    real_prob, fake_prob = extract_probabilities(ml)
+    status = result["evidence_status"]
 
-        ml = result["ml_prediction"]
-        confidence = ml["confidence"]
-        prediction = ml["label"]
+    st.divider()
+    col1, col2, col3, col4 = st.columns(4)
+    with col1:
+        render_stat_card("Classifier Label", prediction, f"Confidence: {confidence:.1%}")
+    with col2:
+        render_stat_card("Evidence Status", status, "External lookup")
+    with col3:
+        render_stat_card("Fact-Checks", len(result["fact_checks"]), "Matching records")
+    with col4:
+        render_stat_card("News Articles", len(result["news_articles"]), "Related coverage")
 
-        real_probability = (
-            confidence if ml["prediction"] == 1
-            else 1 - confidence
+    with st.container(border=True):
+        st.markdown("#### Class Probability Split")
+        st.markdown(
+            f"""
+            <div class="prob-header">
+                <span>Real · {real_prob:.1%}</span>
+                <span>Fake · {fake_prob:.1%}</span>
+            </div>
+            <div class="prob-track">
+                <div class="prob-real" style="width:{real_prob * 100:.2f}%"></div>
+                <div class="prob-fake" style="width:{fake_prob * 100:.2f}%"></div>
+            </div>
+            """,
+            unsafe_allow_html=True,
         )
-        fake_probability = 1 - real_probability
-
-        status = result["evidence_status"]
-
-        st.divider()
-        st.markdown("## Analysis Report")
-
-        top1, top2 = st.columns([1, 1])
-
-        with top1:
-            st.markdown("""
-            <div class="panel">
-                <div class="panel-title">ML Prediction</div>
-                <div class="panel-subtitle">
-                    Classification from the trained machine learning model
-                </div>
-            </div>
-            """, unsafe_allow_html=True)
-
-            st.metric("Predicted class", prediction)
-            st.metric("Model confidence", f"{confidence:.2%}")
-
-        with top2:
-            st.markdown("""
-            <div class="panel">
-                <div class="panel-title">Evidence Assessment</div>
-                <div class="panel-subtitle">
-                    Summary of retrieved external evidence
-                </div>
-            </div>
-            """, unsafe_allow_html=True)
-
-            if status == "Insufficient evidence":
-                st.warning(status)
-            else:
-                st.info(status)
-
-            st.metric(
-                "Fact-checks found",
-                len(result["fact_checks"])
-            )
-            st.metric(
-                "News articles found",
-                len(result["news_articles"])
-            )
-
-        st.markdown("""
-        <div class="panel">
-            <div class="panel-title">ML Probability Distribution</div>
-            <div class="panel-subtitle">
-                Model-estimated class probabilities — not public opinion or survey results
-            </div>
-        </div>
-        """, unsafe_allow_html=True)
-
-        st.markdown(f"""
-        <div class="probability-label">
-            <span>Real News · {real_probability:.2%}</span>
-            <span>Fake News · {fake_probability:.2%}</span>
-        </div>
-        <div class="probability-track">
-            <div class="real-bar" style="width:{real_probability * 100}%"></div>
-            <div class="fake-bar" style="width:{fake_probability * 100}%"></div>
-        </div>
-        """, unsafe_allow_html=True)
-
         st.caption(
-            "These probabilities represent the model's estimates based on "
-            "learned text patterns. They do not establish factual accuracy."
+            "Model probabilities reflect text patterns from training data, not verified factual truth."
         )
 
-        st.divider()
-
-        show_fact_checks(result["fact_checks"])
-
-        st.divider()
-
-        show_news_articles(result["news_articles"])
-
-        st.markdown("""
-        <div class="panel">
-            <div class="panel-title">Important Disclaimer</div>
-            <div class="result-description">
-                Newsify provides machine-learning predictions and retrieves
-                external news and fact-checking evidence. It does not guarantee
-                that an article is true or false. Always examine original
-                sources and the context of each claim.
-            </div>
-        </div>
-        """, unsafe_allow_html=True)
-
-
-elif page == "Verification History":
-
-    show_page_header(
-        "Verification History",
-        "Review news analyses performed during this session."
+    tab_facts, tab_news = st.tabs(
+        [
+            f"Fact-Checks ({len(result['fact_checks'])})",
+            f"News Coverage ({len(result['news_articles'])})",
+        ]
     )
+    with tab_facts:
+        render_fact_checks(result["fact_checks"])
+    with tab_news:
+        render_news_articles(result["news_articles"])
+
+
+def render_history() -> None:
+    render_header("History", "Claims evaluated during the current session.")
 
     if not st.session_state.history:
-        st.info("No verification history available yet.")
-    else:
-        for index, item in enumerate(reversed(st.session_state.history), 1):
-            with st.expander(f"{index}. {item['claim'][:100]}"):
-                st.write("Prediction:", item["prediction"])
-                st.write("Evidence:", item["status"])
-                st.caption(item["time"])
+        st.caption("No verification history yet.")
+        return
 
-        if st.button("Clear History"):
-            st.session_state.history = []
-            st.session_state.last_result = None
-            st.rerun()
+    for idx, item in enumerate(reversed(st.session_state.history), 1):
+        with st.expander(f"{idx}. {item['claim'][:95]}"):
+            st.write(f"**Prediction:** {item['prediction']}")
+            st.write(f"**Evidence:** {item['status']}")
+            st.caption(item["time"])
+
+    if st.button("Clear Session History"):
+        st.session_state.history = []
+        st.session_state.last_result = None
+        st.rerun()
 
 
-elif page == "About Newsify":
-
-    show_page_header(
-        "About Newsify",
-        "AI-assisted news analysis and evidence discovery."
-    )
-
-    st.markdown("""
-    <div class="panel">
-        <div class="panel-title">Our Mission</div>
-        <div class="result-description">
-            Newsify aims to help users examine news credibility by combining
-            machine learning predictions, related news coverage and existing
-            fact-checking publications.
-        </div>
-    </div>
-    """, unsafe_allow_html=True)
-
-    st.markdown("### Technology Stack")
+def render_system() -> None:
+    render_header("System", "Architecture and component overview.")
 
     c1, c2, c3 = st.columns(3)
-
     with c1:
-        metric_card("ML", "Scikit-learn", "TF-IDF + Logistic Regression")
-
+        render_stat_card("Classifier", "Scikit-learn", "TF-IDF + Logistic Regression")
     with c2:
-        metric_card("News API", "GNews", "External news search")
-
+        render_stat_card("News Retrieval", "GNews API", "Live headline search")
     with c3:
-        metric_card("Fact Check", "Google", "Fact Check Tools API")
+        render_stat_card("Fact Checking", "Google API", "ClaimReview database")
 
-    st.info(
-        "Newsify is an evidence-discovery tool, not an autonomous "
-        "truth detector."
-    )
+    with st.container(border=True):
+        st.markdown("#### Scope & Limitations")
+        st.write(
+            "Newsify aggregates statistical text classification with external news and "
+            "fact-check lookups to assist manual review. Always inspect the linked primary sources."
+        )
+
+
+def main() -> None:
+    load_css()
+    init_state()
+    page = render_sidebar()
+
+    routes = {
+        "Overview": render_overview,
+        "Verify Claim": render_verify,
+        "History": render_history,
+        "System": render_system,
+    }
+    routes[page]()
+
+
+if __name__ == "__main__":
+    main()
