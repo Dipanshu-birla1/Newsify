@@ -44,7 +44,7 @@ def init_state() -> None:
 
 
 def safe(value: object) -> str:
-    return html.escape(str(value or ""))
+    return html.escape("" if value is None else str(value))
 
 
 def has_secret(keys: tuple[str, ...]) -> bool:
@@ -63,7 +63,7 @@ def get_system_health() -> dict[str, bool]:
     return {
         "ML Model": MODEL_PATH.exists(),
         "News API": has_secret(("GNEWS_API_KEY", "NEWS_API_KEY")),
-        "Fact Check API": has_secret(("GOOGLE_FACT_CHECK_API_KEY", "FACT_CHECK_API_KEY")),
+        "Fact Check API": has_secret(("GOOGLE_FACT_CHECK_API", "GOOGLE_FACT_CHECK_API_KEY", "FACT_CHECK_API_KEY")),
     }
 
 
@@ -239,9 +239,12 @@ def render_overview() -> None:
                 "Evaluate a headline or article against the trained TF-IDF classifier, "
                 "live news coverage, and published fact-checks."
             )
-            if st.button("Open Verification Desk", use_container_width=True):
-                st.session_state.page_navigation = "Verify Claim"
-                st.rerun()
+            st.button(
+                "Open Verification Desk",
+                type="primary",
+                use_container_width=True,
+                on_click=lambda: st.session_state.update(page_navigation="Verify Claim"),
+            )
 
         with st.container(border=True):
             st.markdown("#### Pipeline")
