@@ -1,0 +1,193 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+html, body, [class*="css"] {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.block-container {
+    padding-top: 2rem;
+    padding-bottom: 3rem;
+    max-width: 1280px;
+}
+
+header[data-testid="stHeader"] {
+    background: transparent;
+}
+
+footer {
+    visibility: hidden;
+}
+
+[data-testid="stSidebar"] {
+    border-right: 1px solid #E5E7EB;
+}
+
+.brand-mark {
+    font-size: 1.35rem;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    color: #111827;
+    margin-bottom: 0.15rem;
+}
+
+.brand-sub {
+    font-size: 0.78rem;
+    color: #6B7280;
+    margin-bottom: 1.5rem;
+}
+
+.nav-label {
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #9CA3AF;
+    margin: 1.25rem 0 0.5rem 0;
+}
+
+.page-heading {
+    font-size: 1.75rem;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    color: #111827;
+    margin-bottom: 0.25rem;
+}
+
+.page-lead {
+    font-size: 0.9rem;
+    color: #6B7280;
+    margin-bottom: 1.75rem;
+}
+
+.card {
+    background: #FFFFFF;
+    border: 1px solid #E5E7EB;
+    border-radius: 10px;
+    padding: 1.25rem;
+    margin-bottom: 1rem;
+}
+
+.card-label {
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: #6B7280;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.card-value {
+    font-size: 1.65rem;
+    font-weight: 700;
+    color: #111827;
+    margin-top: 0.35rem;
+    letter-spacing: -0.02em;
+}
+
+.card-note {
+    font-size: 0.78rem;
+    color: #9CA3AF;
+    margin-top: 0.25rem;
+}
+
+.evidence-card {
+    background: #FFFFFF;
+    border: 1px solid #E5E7EB;
+    border-radius: 10px;
+    padding: 1.15rem 1.25rem;
+    margin-bottom: 0.75rem;
+}
+
+.evidence-title {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: #111827;
+    margin-bottom: 0.35rem;
+    line-height: 1.4;
+}
+
+.evidence-body {
+    font-size: 0.84rem;
+    color: #4B5563;
+    line-height: 1.6;
+    margin-bottom: 0.65rem;
+}
+
+.evidence-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.65rem;
+    font-size: 0.76rem;
+    color: #6B7280;
+}
+
+.tag {
+    display: inline-block;
+    padding: 0.18rem 0.55rem;
+    border-radius: 6px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    background: #F3F4F6;
+    color: #1F2937;
+}
+
+.tag-real {
+    background: #ECFDF5;
+    color: #065F46;
+}
+
+.tag-fake {
+    background: #FEF2F2;
+    color: #991B1B;
+}
+
+.tag-warn {
+    background: #FFFBEB;
+    color: #92400E;
+}
+
+.ext-link {
+    color: #111827;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.prob-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.82rem;
+    font-weight: 500;
+    color: #374151;
+    margin-bottom: 0.45rem;
+}
+
+.prob-track {
+    height: 8px;
+    width: 100%;
+    display: flex;
+    overflow: hidden;
+    border-radius: 999px;
+    background: #E5E7EB;
+}
+
+.prob-real {
+    background: #111827;
+    height: 100%;
+}
+
+.prob-fake {
+    background: #D97706;
+    height: 100%;
+}
+
+.status-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.8rem;
+    padding: 0.3rem 0;
+    color: #374151;
+}
+
+.dot-ok { color: #059669; font-weight: 600; }
+.dot-err { color: #DC2626; font-weight: 600; }
