@@ -40,8 +40,8 @@ def search_fact_checks(query):
 
     except requests.RequestException as error:
         st.error("Google Fact Check lookup failed. Check the API configuration or try again later.")
-        return []
+        return None
 
     except ValueError as error:
         st.error("Google Fact Check returned an invalid response. Try again later.")
-        return []
+        return None
