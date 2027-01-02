@@ -455,16 +455,9 @@ def render_system() -> None:
 def main() -> None:
     load_css()
     init_state()
-    page = render_sidebar()
-
-    routes = {
-        "Overview": render_overview,
-        "Verify Claim": render_verify,
-        "History": render_history,
-        "System": render_system,
-    }
-    routes[page]()
-
+    st.markdown('<div class="masthead"><span>Newsify</span><span>Claim verification desk</span></div>', unsafe_allow_html=True)
+    render_verify()
+    st.caption("The classifier is a signal, not proof. Inspect the linked sources before drawing a conclusion.")
 
 if __name__ == "__main__":
     main()
