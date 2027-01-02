@@ -336,12 +336,12 @@ def render_verify() -> None:
             st.session_state.history.append(
                 {
                     "claim": cleaned,
-                    "prediction": ml["label"],
+                    "prediction": ml["label"].replace(" News", " news pattern"),
                     "confidence": float(ml.get("confidence", 0.0)),
                     "real_prob": real_prob,
                     "fake_prob": fake_prob,
                     "status": result["evidence_status"],
-                    "fact_count": len(result["fact_checks"]),
+                    "fact_count": len(result["fact_checks"]) if result.get("fact_check_available", True) else "Unavailable",
                     "news_count": len(result["news_articles"]),
                     "time": now_ist(),
                 }
@@ -360,19 +360,21 @@ def render_verify() -> None:
         return
 
     ml = result["ml_prediction"]
-    prediction = ml["label"]
+    prediction = ml["label"].replace(" News", "-news pattern")
     confidence = float(ml["confidence"])
     real_prob, fake_prob = extract_probabilities(ml)
-    status = short_status(result["evidence_status"])
+    fact_check_available = result.get("fact_check_available", True)
+    fact_check_count = len(result["fact_checks"]) if fact_check_available else "Unavailable"
+    status = "Lookup unavailable" if not fact_check_available else short_status(result["evidence_status"])
 
     st.divider()
     col1, col2, col3, col4 = st.columns(4)
     with col1:
-        render_stat_card("Classifier Label", prediction, f"Confidence: {confidence:.1%}")
+        render_stat_card("Model Pattern", prediction, f"Model score: {confidence:.1%}")
     with col2:
         render_stat_card("Evidence Status", status, "External lookup")
     with col3:
-        render_stat_card("Fact-Checks", len(result["fact_checks"]), "Matching records")
+        render_stat_card("Fact-Checks", fact_check_count, "Matching records" if fact_check_available else "Lookup failed")
     with col4:
         render_stat_card("News Articles", len(result["news_articles"]), "Related coverage")
 
@@ -398,12 +400,15 @@ def render_verify() -> None:
 
     tab_facts, tab_news = st.tabs(
         [
-            f"Fact-Checks ({len(result['fact_checks'])})",
+            f"Fact Checks ({fact_check_count})",
             f"News Coverage ({len(result['news_articles'])})",
         ]
     )
     with tab_facts:
-        render_fact_checks(result["fact_checks"])
+        if fact_check_available:
+            render_fact_checks(result["fact_checks"])
+        else:
+            st.warning("Fact-check lookup failed. Results are unavailable.")
     with tab_news:
         render_news_articles(result["news_articles"])
 
@@ -418,8 +423,8 @@ def render_history() -> None:
     for idx, item in enumerate(reversed(st.session_state.history), 1):
         with st.expander(f"{idx}. {item['claim'][:95]}"):
             c1, c2, c3 = st.columns(3)
-            c1.metric("Prediction", item["prediction"])
-            c2.metric("Confidence", f"{item.get('confidence', 0.0):.1%}")
+            c1.metric("Model pattern", item["prediction"])
+            c2.metric("Model score", f"{item.get('confidence', 0.0):.1%}")
             c3.metric("Evidence", short_status(item["status"]))
             st.caption(
                 f"Real: {item.get('real_prob', 0.0):.1%} · Fake: {item.get('fake_prob', 0.0):.1%} · "
