@@ -342,7 +342,7 @@ def render_verify() -> None:
                     "fake_prob": fake_prob,
                     "status": result["evidence_status"],
                     "fact_count": len(result["fact_checks"]) if result.get("fact_check_available", True) else "Unavailable",
-                    "news_count": len(result["news_articles"]),
+                    "news_count": len(result["news_articles"]) if result.get("news_available", True) else "Unavailable",
                     "time": now_ist(),
                 }
             )
@@ -366,6 +366,8 @@ def render_verify() -> None:
     fact_check_available = result.get("fact_check_available", True)
     fact_check_count = len(result["fact_checks"]) if fact_check_available else "Unavailable"
     status = "Lookup unavailable" if not fact_check_available else short_status(result["evidence_status"])
+    news_available = result.get("news_available", True)
+    news_count = len(result["news_articles"]) if news_available else "Unavailable"
 
     st.divider()
     col1, col2, col3, col4 = st.columns(4)
@@ -376,7 +378,7 @@ def render_verify() -> None:
     with col3:
         render_stat_card("Fact-Checks", fact_check_count, "Matching records" if fact_check_available else "Lookup failed")
     with col4:
-        render_stat_card("News Articles", len(result["news_articles"]), "Related coverage")
+        render_stat_card("News Articles", news_count, "Related coverage" if news_available else "Lookup failed")
 
     with st.container(border=True):
         st.markdown("#### Class Probability Split")
@@ -401,7 +403,7 @@ def render_verify() -> None:
     tab_facts, tab_news = st.tabs(
         [
             f"Fact Checks ({fact_check_count})",
-            f"News Coverage ({len(result['news_articles'])})",
+            f"News Coverage ({news_count})",
         ]
     )
     with tab_facts:
@@ -410,7 +412,10 @@ def render_verify() -> None:
         else:
             st.warning("Fact-check lookup failed. Results are unavailable.")
     with tab_news:
-        render_news_articles(result["news_articles"])
+        if news_available:
+            render_news_articles(result["news_articles"])
+        else:
+            st.warning("News lookup failed. Results are unavailable.")
 
 
 def render_history() -> None:
