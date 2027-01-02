@@ -215,3 +215,30 @@ footer {
 
 .dot-ok { color: #059669; font-weight: 600; }
 .dot-err { color: #DC2626; font-weight: 600; }
+
+
+/* Claim verification desk */
+.stApp { background: #f5f2e9; color: #252722; }
+.block-container { max-width: 980px; padding-top: 2rem; padding-bottom: 4rem; }
+[data-testid="stAppViewContainer"] { background: #f5f2e9; }
+[data-testid="stSidebar"], [data-testid="collapsedControl"], [data-testid="stSidebarCollapsedControl"] { display: none; }
+.masthead { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; border-top: 4px solid #252722; border-bottom: 1px solid #252722; padding: .7rem 0; margin-bottom: 3rem; }
+.masthead span:first-child { font: 700 1.6rem Georgia, serif; letter-spacing: -.04em; color: #252722; }
+.masthead span:last-child { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: #764338; }
+.page-heading { font: 700 clamp(2.2rem, 5vw, 3.6rem)/1.05 Georgia, serif; letter-spacing: -.035em; color: #252722; }
+.page-lead { max-width: 58ch; font-size: 1rem; line-height: 1.6; color: #50534c; margin: .7rem 0 2rem; }
+.card { background: transparent; border: 0; border-top: 2px solid #252722; border-radius: 0; box-shadow: none; padding: .9rem 0; min-height: 108px; }
+.card:hover { border-color: #252722; box-shadow: none; }
+.card-label { color: #55584f; letter-spacing: .08em; }
+.card-value { color: #252722; font-family: Georgia, serif; }
+.card-note { color: #60635a; }
+.evidence-card { background: transparent; border: 0; border-top: 1px solid #bcb9ac; border-radius: 0; padding: 1rem 0; }
+.evidence-card:hover { border-color: #252722; }
+.evidence-title { color: #252722; font: 700 1.15rem/1.35 Georgia, serif; }
+.evidence-body, .evidence-meta { color: #50534c; }
+[data-testid="stForm"] { background: #fffdf7; border: 1px solid #bcb9ac; border-radius: 0; }
+[data-testid="stTextArea"] textarea { background: #fffdf7; color: #252722; border: 1px solid #777a70; border-radius: 0; }
+[data-testid="stFormSubmitButton"] button, .stButton button { background: #793b2f; color: #fffdf7; border: 1px solid #793b2f; border-radius: 0; font-weight: 700; }
+[data-testid="stFormSubmitButton"] button:hover, .stButton button:hover { background: #542820; color: #fffdf7; border-color: #542820; }
+.ext-link { color: #793b2f; text-underline-offset: 3px; }
+@media (max-width: 600px) { .block-container { padding: 1.25rem 1rem 3rem; } .masthead { margin-bottom: 2rem; } .masthead span:last-child { font-size: .62rem; } }
