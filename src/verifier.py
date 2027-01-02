@@ -17,7 +17,8 @@ def verify_news(news_text):
 
     return {
         "ml_prediction": ml_result,
-        "news_articles": news_results,
+        "news_articles": news_results or [],
+        "news_available": news_results is not None,
         "fact_checks": fact_results or [],
         "fact_check_available": fact_results is not None,
         "evidence_status": (
@@ -25,6 +26,6 @@ def verify_news(news_text):
             if fact_results
             else "Related news articles found"
             if news_results
-            else "Insufficient evidence"
+            else "News lookup unavailable" if news_results is None else "Insufficient evidence"
         )
     }
