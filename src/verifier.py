@@ -18,9 +18,10 @@ def verify_news(news_text):
     return {
         "ml_prediction": ml_result,
         "news_articles": news_results,
-        "fact_checks": fact_results,
+        "fact_checks": fact_results or [],
+        "fact_check_available": fact_results is not None,
         "evidence_status": (
-            "Existing fact-checks found"
+            "Fact-check lookup unavailable" if fact_results is None else "Existing fact-checks found"
             if fact_results
             else "Related news articles found"
             if news_results
