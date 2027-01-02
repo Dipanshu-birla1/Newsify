@@ -11,31 +11,34 @@ def search_news(query):
 
     url = "https://gnews.io/api/v4/search"
 
+    try:
+        api_key = st.secrets["GNEWS_API_KEY"]
+    except (KeyError, FileNotFoundError):
+        return None
     params = {
     "q": search_query,
     "lang": "en",
     "max": 10,
-    "apikey": st.secrets["GNEWS_API_KEY"]
+    "apikey": api_key
 }
     try:
         response = requests.get(url, params=params, timeout=15)
 
         if response.status_code != 200:
-            try:
-                error_data = response.json()
-                message = error_data.get("errors", ["Unknown API error"])
-            except ValueError:
-                message = "Unable to read API error response"
-
-            st.error(f"GNews API error ({response.status_code}): {message}")
-            return []
+            return None
 
         data = response.json()
-        articles = data.get("articles", [])
+        articles = data.get("articles") if isinstance(data, dict) else None
+        if not isinstance(articles, list):
+            return None
         results = []
 
         for article in articles:
+            if not isinstance(article, dict):
+                return None
             source = article.get("source") or {}
+            if not isinstance(source, dict):
+                return None
 
             results.append({
                 "title": article.get("title"),
@@ -47,6 +50,5 @@ def search_news(query):
 
         return results
 
-    except requests.RequestException:
-        st.error("Unable to connect to GNews. Please try again.")
-        return []
+    except (requests.RequestException, ValueError):
+        return None
